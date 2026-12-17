@@ -24,6 +24,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `efwtool pack` now exits 1 with `cannot write <output>` when the image
+  cannot be written to disk. It did not check `fclose()`, and an image smaller
+  than stdio's buffer is only written to the file there, so a full disk or a
+  file-size limit left an empty or truncated image while `pack` printed
+  `packed` and exited 0 — a release step gating on the exit code would ship
+  it. The `efwtool_pack_reports_write_failure` test reproduces both the
+  buffered and the unbuffered case with `ulimit -f 0`.
 - Both `ctest` invocations in CI now pass `--no-tests=error`. `ctest` exits 0
   when it finds no tests at all, so the six `build-and-test` matrix legs and
   the ASan/UBSan job reported the same green for "the suite passed" and for
