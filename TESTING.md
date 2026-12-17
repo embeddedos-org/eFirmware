@@ -5,8 +5,11 @@
 ```sh
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DEFW_SANITIZE=ON
 cmake --build build --parallel
-ctest --test-dir build --output-on-failure
+ctest --test-dir build --output-on-failure --no-tests=error
 ```
+
+`--no-tests=error` makes an empty test set fail: without it `ctest` exits 0
+when it finds no tests at all, which looks the same as a passing suite.
 
 Tests are on by default for host builds. They switch off only when
 cross-compiling, where there is no machine to run them on.
@@ -18,6 +21,12 @@ cross-compiling, where there is no machine to run them on.
 | `efw_sha256` | `tests/test_sha256.c` | 4 NIST vectors; one-byte-at-a-time equivalence; 55/56/63/64-byte padding boundaries; 10^6-byte length carry; constant-time comparison; zero-length `update()` |
 | `efw_crc32` | `tests/test_crc32.c` | Published check values; chunk-boundary independence at all 10 split points; NULL/zero handling; single-bit sensitivity |
 | `efw_image` | `tests/test_image.c` | Build; serialise/parse round trip; documented byte offsets; every single-bit payload flip (128 cases); length mismatch; bad magic; unknown header version; wrong header size; oversized and boundary `sig_len`; signature attach, padding and round trip; status strings |
+| `efw_abi` | `tests/test_abi.c` | The wire format: `offsetof` of every header field, total size, field widths, the shared magic, header version and `efw_sig_type_t` values, and the serialised bytes (little-endian magic, zero `reserved`) |
+| `efw_example_esp32s3` | `tests/test_example_esp32s3.c` | `examples/esp32s3/verify_esp32s3.c` built on the host against ESP-IDF stand-ins (`tests/esp_idf_stub/`): an intact image verifies; a tampered payload, erased flash and an `image_size` of `0xFFFFFFFF` are refused; the flash mapping is released with the handle `spi_flash_mmap()` returned on every path |
+| `efw_example_stm32f4` | `tests/test_example_stm32f4.c` | `examples/stm32f4/verify_stm32f4.c` with its flash pointed at a test-owned buffer: an intact image verifies; a tampered payload, erased flash, an `image_size` of `0xFFFFFFFF` and one byte past the slot are refused; the 32-bit wrap of the old bounds check is reproduced in `uint32_t` |
+| `efwtool_pack_accepts_valid_args` | `tests/efwtool_cli.cmake` | `pack` with valid `--load`/`--entry`/`--flags`/`--version` exits 0, prints `packed` and writes the image |
+| `efwtool_pack_rejects_*` | `tests/efwtool_cli.cmake` | Each bad option argument listed in `tests/CMakeLists.txt` exits 2, names the option on stderr and writes no image |
+| `efwtool_max_size_payload_round_trip` | `tests/efwtool_max_size.cmake` | A 64 MiB payload, the largest `pack` accepts, packs, and the image passes `inspect` and `verify` |
 
 ## The rule that matters
 
@@ -26,13 +35,22 @@ implementation on purpose and confirm a test catches it.
 
 This suite has been checked that way. Corrupting one SHA-256 round constant
 (`0x428a2f98` → `0x428a2f99`) and short-circuiting the digest comparison in
-`efw_image_verify()` produced:
+`efw_image_verify()`, re-run against the 18-test suite at commit 61e8827,
+produced:
 
 ```
+78% tests passed, 4 tests failed out of 18
+
 The following tests FAILED:
 	  1 - efw_sha256 (Failed)
 	  3 - efw_image (Failed)
+	  5 - efw_example_esp32s3 (Failed)
+	  6 - efw_example_stm32f4 (Failed)
 ```
+
+The `efwtool` checks pass against that sabotage, as expected: `pack` and
+`verify` agree with each other however SHA-256 is computed. The CI round trip
+is what compares `efwtool`'s digest with an independent `sha256sum`.
 
 Re-run that check whenever the suite grows. A suite that stays green against a
 sabotaged implementation is reporting safety that does not exist.
@@ -48,11 +66,11 @@ tests cannot.
 
 | # | Category | State | Note |
 |---|---|---|---|
-| 1 | Unit | **PASS** | 3 suites, `ctest` green |
-| 2 | Integration | **PASS** | `efwtool` exercises the library end to end in CI |
+| 1 | Unit | **PASS** | 4 unit-test programs, `ctest` green |
+| 2 | Integration | **PASS** | `efwtool` exercises the library end to end, in ctest and in CI |
 | 3 | Functional | **PASS** | pack / inspect / verify against real files |
 | 4 | End-to-end | **PASS** | CI round-trip job, including tamper rejection |
-| 5 | Acceptance | **PASS** | Every implemented README claim has a covering test |
+| 5 | Acceptance | **PARTIAL** | Each implemented component in the README's "What is implemented" table has the covering test it lists; the README's statements about what eBoot accepts were checked by reading eBoot's source, and no test here runs eBoot |
 | 6 | Security | **PARTIAL** | Malformed-header and constant-time paths tested; no signature verification exists to test |
 | 7 | Performance | **NOT RUN** | No budget declared; image verification is not on a hot path |
 | 8 | Smoke | **PASS** | `efwtool verify` on a packed image |
