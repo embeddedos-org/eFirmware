@@ -70,4 +70,19 @@ if(TARGET efwtool)
                      -DEFWTOOL=$<TARGET_FILE:efwtool>
                      -DWORKDIR=${CMAKE_CURRENT_BINARY_DIR}
                      -P ${CMAKE_CURRENT_SOURCE_DIR}/efwtool_max_size.cmake)
+
+    # A write failure must fail `pack`, including one that only surfaces when
+    # fclose() flushes the buffered image. Needs a POSIX shell for
+    # `ulimit -f`, so it is not registered on Windows.
+    if(NOT WIN32)
+        find_program(EFW_POSIX_SH sh)
+        if(EFW_POSIX_SH)
+            add_test(NAME efwtool_pack_reports_write_failure
+                     COMMAND ${CMAKE_COMMAND}
+                             -DEFWTOOL=$<TARGET_FILE:efwtool>
+                             -DSH=${EFW_POSIX_SH}
+                             -DWORKDIR=${CMAKE_CURRENT_BINARY_DIR}
+                             -P ${CMAKE_CURRENT_SOURCE_DIR}/efwtool_write_failure.cmake)
+        endif()
+    endif()
 endif()

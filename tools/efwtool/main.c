@@ -177,7 +177,14 @@ static int cmd_pack(int argc, char **argv)
         free(payload);
         return 1;
     }
-    fclose(f);
+    /* fwrite() may only have filled stdio's buffer: an image smaller than
+     * that buffer reaches the file at fclose(), so a full disk or a file-size
+     * limit is reported here and nowhere else. */
+    if (fclose(f) != 0) {
+        fprintf(stderr, "efwtool: cannot write %s: %s\n", out, strerror(errno));
+        free(payload);
+        return 1;
+    }
     free(payload);
 
     printf("packed %s -> %s (%zu byte payload, header %u bytes)\n",
