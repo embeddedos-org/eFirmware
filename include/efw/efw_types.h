@@ -6,10 +6,10 @@
  * @file efw_types.h
  * @brief Shared scalar types, status codes and version encoding for eFirmware.
  *
- * The values here deliberately mirror eBoot's include/eos_types.h so that an
- * image produced by this repository is byte-compatible with the bootloader
- * that consumes it. Changing a constant below is an on-the-wire format change
- * and must be matched in eBoot.
+ * The values here deliberately mirror eBoot's include/eos_types.h so that a
+ * status code or a packed version number means the same thing on both sides
+ * of the eFirmware/eBoot boundary. Changing a constant below is an on-the-wire
+ * format change and must be matched in eBoot.
  */
 
 #ifndef EFW_TYPES_H

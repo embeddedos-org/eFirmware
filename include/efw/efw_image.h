@@ -6,9 +6,17 @@
  * @file efw_image.h
  * @brief eFirmware image container — build, serialise, parse, verify.
  *
- * The on-flash layout is byte-compatible with eBoot's eos_image_header_t
- * (eBoot/include/eos_image.h), so an image packed here is consumable by
- * eos_image_parse_header() without translation:
+ * Apart from bytes 62..91, every field sits at the same offset, with the same
+ * width, as in eBoot's eos_image_header_t (eBoot/include/eos_image.h), and
+ * the total is the same 156 bytes. This is header version 1, which eBoot's
+ * eos_image_parse_header() still accepts. eBoot's own format is now version
+ * 2: it names bytes 62..91 tlv_len and tlv_hash where this header keeps them
+ * reserved, and it signs the whole header prefix. The zero reserved bytes
+ * written here read there as tlv_len 0, "no TLV area"; eBoot's bootloader
+ * replacement path requires a TLV area, so it refuses such an image. efw_image_parse() accepts version 1 only, so
+ * it refuses a version 2 image. eBoot also bounds image_size and entry_addr
+ * in ways efw_image_build() does not check; eos_image_parse_header() is the
+ * authority on what it accepts. Layout:
  *
  * @verbatim
  *   offset  size  field
@@ -82,7 +90,9 @@ typedef enum {
     EFW_SIG_ECDSA   = 4
 } efw_sig_type_t;
 
-/** Parsed image header. Mirrors eBoot's eos_image_header_t field for field. */
+/** Parsed image header. Same offsets and widths as eBoot's
+ *  eos_image_header_t; the 30 bytes this calls `reserved` are tlv_len and
+ *  tlv_hash there (see the file comment). */
 typedef struct {
     uint32_t magic;
     uint16_t hdr_version;

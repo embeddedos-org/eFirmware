@@ -116,6 +116,14 @@ between the two today:
   `sig_type` 3, `sig_len` 64 and `EFW_IMG_FLAG_SIGNED`, serialise, then sign the
   first 92 bytes and attach the real signature. The key must be one the eBoot
   build trusts.
+- **eBoot's header parse is stricter than `efwtool pack`.**
+  `eos_image_parse_header()` also refuses an empty payload, a payload over
+  16 MiB, and, when `load_addr` is non-zero, an image whose
+  `load_addr + image_size` passes 4 GiB or whose `entry_addr` is below
+  `load_addr` or at or past `load_addr + image_size`. `pack` accepts all of
+  these (its payload limit is 64 MiB), so check them before relying on eBoot
+  to boot an image. These limits are eBoot's and can change there; its parser
+  is the authority.
 - **eFirmware cannot read an eBoot-signed image.** eBoot's header is now
   version 2 (`EOS_IMAGE_HDR_VERSION 2`), which its signing tool
   `tools/sign_image.py` writes. Version 2 puts `tlv_len` and `tlv_hash` in
