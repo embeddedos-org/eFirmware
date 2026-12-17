@@ -2,7 +2,8 @@
 
 ## Done
 
-- [x] Image container byte-compatible with eBoot's `eos_image_header_t`
+- [x] Image container (header version 1) with the field offsets of eBoot's
+      `eos_image_header_t`
       — *acceptance:* round-trip parse of a packed image; documented byte
       offsets asserted in `tests/test_image.c`.
 - [x] SHA-256 (FIPS 180-4), streaming
