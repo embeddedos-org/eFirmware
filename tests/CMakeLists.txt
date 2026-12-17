@@ -63,6 +63,16 @@ if(TARGET efwtool)
                          -DEXPECT=reject -DOPT=${_opt} "-DVAL=${_val}" -P ${_efw_cli})
     endforeach()
 
+    # An option given last, with no value, must be named as missing rather
+    # than reported as unknown.
+    foreach(_opt load entry flags version)
+        add_test(NAME efwtool_pack_rejects_${_opt}_missing_value
+                 COMMAND ${CMAKE_COMMAND}
+                         -DEFWTOOL=$<TARGET_FILE:efwtool> -DPAYLOAD=${_efw_payload}
+                         -DOUT=${CMAKE_CURRENT_BINARY_DIR}/efwtool_rejects_${_opt}_missing_value.img
+                         -DEXPECT=missing -DOPT=--${_opt} -P ${_efw_cli})
+    endforeach()
+
     # An image built from the largest payload pack accepts must also be
     # accepted by inspect and verify.
     add_test(NAME efwtool_max_size_payload_round_trip

@@ -51,6 +51,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   more than 32 bits, a sign (`-1`, `+5`), spaces before or after the number,
   a bare `0x` (was 0) and `08`/`09` (were 0). `--version` must be exactly
   `M.m.p` (`1.2.3x` and `1.2.3.4` were read as 1.2.3).
+- `efwtool pack` now reports `missing value for --load` (and likewise for
+  `--entry`, `--flags` and `--version`) when one of those options is the last
+  argument. It reported `unknown option --load`, which named a real option as
+  unknown. The exit code (2) and the outcome (no image written) are unchanged.
 - `efwtool inspect` and `efwtool verify` now open an image made from the
   largest payload `efwtool pack` accepts (64 MiB). They applied the 64 MiB
   limit to the whole file, header included, so an image whose payload was
