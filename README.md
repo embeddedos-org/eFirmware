@@ -46,9 +46,9 @@ ctest --test-dir build --output-on-failure --no-tests=error
 
 Requires CMake 3.15+ and a C11 compiler. No external dependencies.
 
-The suite registers 18 ctest tests: four unit-test programs (`efw_sha256`,
+The suite registers 22 ctest tests: four unit-test programs (`efw_sha256`,
 `efw_crc32`, `efw_image`, and `efw_abi`, which pins the header byte layout),
-two host builds of the board examples, and twelve `efwtool` command-line
+two host builds of the board examples, and sixteen `efwtool` command-line
 checks.
 
 Tests are **on by default** for host builds and switch off only when
@@ -79,9 +79,9 @@ by default (`-Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wsign-conversion`).
 
 `pack` also takes `--flags N` to set `EFW_IMG_FLAG_*` bits; it always adds
 `EFW_IMG_FLAG_HASH_SHA256`. Numbers may be decimal, `0x` hex or leading-`0`
-octal and must fit in 32 bits. `--version` must be exactly `M.m.p`. A malformed
-value is refused with exit code 2 and no image is written. Payloads are
-limited to 64 MiB.
+octal and must fit in 32 bits. `--version` must be exactly `M.m.p`. A
+malformed value, or an option given with no value, is refused with exit code 2
+and no image is written. Payloads are limited to 64 MiB.
 
 `verify` exits non-zero on a digest mismatch, a length mismatch, or a
 malformed header, so it can gate a release step directly.

@@ -123,6 +123,14 @@ static int cmd_pack(int argc, char **argv)
     p.image_version = EFW_VERSION_MAKE(0, 1, 0);
 
     for (i = 2; i < argc; i++) {
+        /* Every option takes a value. Name a missing one, rather than falling
+         * through to "unknown option" for an option that exists. */
+        if (i + 1 >= argc &&
+            (strcmp(argv[i], "--load") == 0 || strcmp(argv[i], "--entry") == 0 ||
+             strcmp(argv[i], "--flags") == 0 || strcmp(argv[i], "--version") == 0)) {
+            fprintf(stderr, "efwtool: missing value for %s\n", argv[i]);
+            return 2;
+        }
         if (strcmp(argv[i], "--load") == 0 && i + 1 < argc) {
             if (parse_u32(argv[++i], &p.load_addr) != 0) {
                 fprintf(stderr, "efwtool: bad --load '%s', expected a 32-bit number\n", argv[i]);
