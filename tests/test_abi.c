@@ -93,6 +93,33 @@ static void test_shared_constants(void)
     EFW_CHECK_EQ_INT(EFW_SIG_ECDSA,   4);
 }
 
+static void test_status_codes(void)
+{
+    /* efw_types.h promises the same numbering as eBoot's eos_types.h, so a
+     * status can cross the boundary unchanged. These are eBoot's values as of
+     * EOS_ERR_WRITE_PROTECTED; a code eBoot adds must be added here too. */
+    EFW_CHECK_EQ_INT(EFW_OK,                    0);
+    EFW_CHECK_EQ_INT(EFW_ERR_GENERIC,          -1);
+    EFW_CHECK_EQ_INT(EFW_ERR_INVALID,          -2);
+    EFW_CHECK_EQ_INT(EFW_ERR_CRC,              -3);
+    EFW_CHECK_EQ_INT(EFW_ERR_SIGNATURE,        -4);
+    EFW_CHECK_EQ_INT(EFW_ERR_NO_IMAGE,         -5);
+    EFW_CHECK_EQ_INT(EFW_ERR_FLASH,            -6);
+    EFW_CHECK_EQ_INT(EFW_ERR_TIMEOUT,          -7);
+    EFW_CHECK_EQ_INT(EFW_ERR_BUSY,             -8);
+    EFW_CHECK_EQ_INT(EFW_ERR_AUTH,             -9);
+    EFW_CHECK_EQ_INT(EFW_ERR_VERSION,         -10);
+    EFW_CHECK_EQ_INT(EFW_ERR_FULL,            -11);
+    EFW_CHECK_EQ_INT(EFW_ERR_NOT_FOUND,       -12);
+    EFW_CHECK_EQ_INT(EFW_ERR_NOT_SUPPORTED,   -13);
+    EFW_CHECK_EQ_INT(EFW_ERR_ANTI_ROLLBACK,   -14);
+    EFW_CHECK_EQ_INT(EFW_ERR_REPLAY,          -15);
+    EFW_CHECK_EQ_INT(EFW_ERR_DECRYPT,         -16);
+    EFW_CHECK_EQ_INT(EFW_ERR_KEY,             -17);
+    EFW_CHECK_EQ_INT(EFW_ERR_DEBUG_LOCKED,    -18);
+    EFW_CHECK_EQ_INT(EFW_ERR_WRITE_PROTECTED, -19);
+}
+
 static void test_serialized_bytes_match_the_struct(void)
 {
     /* offsetof describes the struct. This describes what reaches the disk,
@@ -133,6 +160,7 @@ int main(void)
     test_total_size();
     test_field_widths();
     test_shared_constants();
+    test_status_codes();
     test_serialized_bytes_match_the_struct();
     EFW_TEST_REPORT("abi");
 }

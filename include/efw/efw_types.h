@@ -45,6 +45,7 @@ extern "C" {
 #define EFW_ERR_DECRYPT      -16
 #define EFW_ERR_KEY          -17
 #define EFW_ERR_DEBUG_LOCKED -18
+#define EFW_ERR_WRITE_PROTECTED -19
 
 /**
  * @brief Human-readable name for a status code.
