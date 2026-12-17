@@ -177,6 +177,7 @@ const char *efw_status_str(int status)
     case EFW_ERR_DECRYPT:        return "ERR_DECRYPT";
     case EFW_ERR_KEY:            return "ERR_KEY";
     case EFW_ERR_DEBUG_LOCKED:   return "ERR_DEBUG_LOCKED";
+    case EFW_ERR_WRITE_PROTECTED: return "ERR_WRITE_PROTECTED";
     default:                     return "ERR_UNKNOWN";
     }
 }

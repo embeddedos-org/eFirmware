@@ -204,7 +204,17 @@ int main(void)
     EFW_CHECK(strcmp(efw_status_str(EFW_OK), "OK") == 0);
     EFW_CHECK(strcmp(efw_status_str(EFW_ERR_CRC), "ERR_CRC") == 0);
     EFW_CHECK(strcmp(efw_status_str(EFW_ERR_NO_IMAGE), "ERR_NO_IMAGE") == 0);
+    EFW_CHECK(strcmp(efw_status_str(EFW_ERR_WRITE_PROTECTED),
+                     "ERR_WRITE_PROTECTED") == 0);
     EFW_CHECK(strcmp(efw_status_str(12345), "ERR_UNKNOWN") == 0);
+    /* every defined code, EFW_OK down to the last one, has a name */
+    {
+        int s;
+        for (s = EFW_OK; s >= EFW_ERR_WRITE_PROTECTED; s--)
+            EFW_CHECK(strcmp(efw_status_str(s), "ERR_UNKNOWN") != 0);
+        EFW_CHECK(strcmp(efw_status_str(EFW_ERR_WRITE_PROTECTED - 1),
+                         "ERR_UNKNOWN") == 0);
+    }
 
     EFW_TEST_REPORT("image");
 }

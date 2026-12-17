@@ -62,6 +62,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   example did not compile against ESP-IDF's prototypes. A new
   `efw_example_esp32s3` test builds the example on the host against
   stand-ins for those calls.
+- `efw_types.h` now defines `EFW_ERR_WRITE_PROTECTED` (-19), and
+  `efw_status_str()` names it. eBoot added `EOS_ERR_WRITE_PROTECTED` (-19) for
+  writes its bootloader-region allow-list refuses; eFirmware stopped at -18,
+  so that status crossed the boundary as `ERR_UNKNOWN` although `efw_types.h`
+  promises the same numbering as eBoot's `eos_types.h`. `efw_abi` now pins
+  every status value, and `efw_image` checks that each one has a name.
 
 ### Not yet implemented
 
