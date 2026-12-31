@@ -80,6 +80,16 @@ if(TARGET efwtool)
                          -DEXPECT=reject -DOPT=${_opt} "-DVAL=${_val}" -P ${_efw_cli})
     endforeach()
 
+    # An option given last, with no value, must be named as missing rather
+    # than reported as unknown.
+    foreach(_opt load entry flags version)
+        add_test(NAME efwtool_pack_rejects_${_opt}_missing_value
+                 COMMAND ${CMAKE_COMMAND}
+                         -DEFWTOOL=$<TARGET_FILE:efwtool> -DPAYLOAD=${_efw_payload}
+                         -DOUT=${CMAKE_CURRENT_BINARY_DIR}/efwtool_rejects_${_opt}_missing_value.img
+                         -DEXPECT=missing -DOPT=--${_opt} -P ${_efw_cli})
+    endforeach()
+
     # An image built from the largest payload pack accepts must also be
     # accepted by inspect and verify.
     add_test(NAME efwtool_max_size_payload_round_trip
@@ -87,4 +97,19 @@ if(TARGET efwtool)
                      -DEFWTOOL=$<TARGET_FILE:efwtool>
                      -DWORKDIR=${CMAKE_CURRENT_BINARY_DIR}
                      -P ${CMAKE_CURRENT_SOURCE_DIR}/efwtool_max_size.cmake)
+
+    # A write failure must fail `pack`, including one that only surfaces when
+    # fclose() flushes the buffered image. Needs a POSIX shell for
+    # `ulimit -f`, so it is not registered on Windows.
+    if(NOT WIN32)
+        find_program(EFW_POSIX_SH sh)
+        if(EFW_POSIX_SH)
+            add_test(NAME efwtool_pack_reports_write_failure
+                     COMMAND ${CMAKE_COMMAND}
+                             -DEFWTOOL=$<TARGET_FILE:efwtool>
+                             -DSH=${EFW_POSIX_SH}
+                             -DWORKDIR=${CMAKE_CURRENT_BINARY_DIR}
+                             -P ${CMAKE_CURRENT_SOURCE_DIR}/efwtool_write_failure.cmake)
+        endif()
+    endif()
 endif()
