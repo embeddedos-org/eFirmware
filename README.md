@@ -52,11 +52,13 @@ turns that into a failure from 3.17 on, and 3.15 and 3.16 ignore it too. With
 CMake 3.15 to 3.19, run `ctest --output-on-failure` from inside the build
 directory instead.
 
-The suite registers 19 ctest tests: four unit-test programs (`efw_sha256`,
+The suite registers 24 ctest tests: four unit-test programs (`efw_sha256`,
 `efw_crc32`, `efw_image`, and `efw_abi`, which pins the header byte layout),
 a check of the cross-build option defaults (`efw_cross_build_defaults`, not
 registered under Visual Studio or Xcode), two host builds of the board
-examples, and twelve `efwtool` command-line checks.
+examples, and seventeen `efwtool` command-line checks. The check that `pack`
+reports a failed write needs a POSIX shell for `ulimit -f`, so it is not
+registered on Windows.
 
 Tests are **on by default** for host builds and switch off only when
 cross-compiling, where there is no machine to run them on. `efwtool` is a host
@@ -88,9 +90,9 @@ by default (`-Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wsign-conversion`).
 
 `pack` also takes `--flags N` to set `EFW_IMG_FLAG_*` bits; it always adds
 `EFW_IMG_FLAG_HASH_SHA256`. Numbers may be decimal, `0x` hex or leading-`0`
-octal and must fit in 32 bits. `--version` must be exactly `M.m.p`. A malformed
-value is refused with exit code 2 and no image is written. Payloads are
-limited to 64 MiB.
+octal and must fit in 32 bits. `--version` must be exactly `M.m.p`. A
+malformed value, or an option given with no value, is refused with exit code 2
+and no image is written. Payloads are limited to 64 MiB.
 
 `verify` exits non-zero on a digest mismatch, a length mismatch, or a
 malformed header, so it can gate a release step directly.

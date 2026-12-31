@@ -25,6 +25,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `efwtool pack` now exits 1 with `cannot write <output>` when the image
+  cannot be written to disk. It did not check `fclose()`, and an image smaller
+  than stdio's buffer is only written to the file there, so a full disk or a
+  file-size limit left an empty or truncated image while `pack` printed
+  `packed` and exited 0 — a release step gating on the exit code would ship
+  it. The `efwtool_pack_reports_write_failure` test reproduces both the
+  buffered and the unbuffered case with `ulimit -f 0`.
 - A cross build with default options (for example `arm-none-eabi-gcc`,
   `CMAKE_SYSTEM_NAME=Generic`) now builds. `EFW_BUILD_TOOLS` defaulted to ON
   even when cross-compiling, so the host utility `efwtool` was built with the
@@ -59,6 +66,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   more than 32 bits, a sign (`-1`, `+5`), spaces before or after the number,
   a bare `0x` (was 0) and `08`/`09` (were 0). `--version` must be exactly
   `M.m.p` (`1.2.3x` and `1.2.3.4` were read as 1.2.3).
+- `efwtool pack` now reports `missing value for --load` (and likewise for
+  `--entry`, `--flags` and `--version`) when one of those options is the last
+  argument. It reported `unknown option --load`, which named a real option as
+  unknown. The exit code (2) and the outcome (no image written) are unchanged.
 - `efwtool inspect` and `efwtool verify` now open an image made from the
   largest payload `efwtool pack` accepts (64 MiB). They applied the 64 MiB
   limit to the whole file, header included, so an image whose payload was

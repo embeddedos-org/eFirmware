@@ -7,6 +7,8 @@
 # accept: valid arguments; must exit 0, print "packed" and write an image whose
 #         header, as `efwtool inspect` shows it, holds the values given.
 # reject: OPT VAL must exit 2, print "bad OPT" on stderr and write no image.
+# missing: OPT given last with no value must exit 2, print "missing value for
+#          OPT" on stderr and write no image.
 
 file(REMOVE "${OUT}")
 
@@ -55,6 +57,19 @@ elseif(EXPECT STREQUAL "reject")
     if(EXISTS "${OUT}")
         message(FATAL_ERROR "${OPT} '${VAL}': an image was written")
     endif()
+elseif(EXPECT STREQUAL "missing")
+    execute_process(
+        COMMAND "${EFWTOOL}" pack "${PAYLOAD}" "${OUT}" "${OPT}"
+        RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+    if(NOT rc EQUAL 2)
+        message(FATAL_ERROR "${OPT} with no value: exit ${rc}, expected 2\n${out}${err}")
+    endif()
+    if(NOT err MATCHES "missing value for ${OPT}")
+        message(FATAL_ERROR "${OPT} with no value: no 'missing value for ${OPT}' message\n${err}")
+    endif()
+    if(EXISTS "${OUT}")
+        message(FATAL_ERROR "${OPT} with no value: an image was written")
+    endif()
 else()
-    message(FATAL_ERROR "EXPECT must be accept or reject")
+    message(FATAL_ERROR "EXPECT must be accept, reject or missing")
 endif()
