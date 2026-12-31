@@ -52,11 +52,13 @@ turns that into a failure from 3.17 on, and 3.15 and 3.16 ignore it too. With
 CMake 3.15 to 3.19, run `ctest --output-on-failure` from inside the build
 directory instead.
 
-The suite registers 19 ctest tests: four unit-test programs (`efw_sha256`,
+The suite registers 20 ctest tests: four unit-test programs (`efw_sha256`,
 `efw_crc32`, `efw_image`, and `efw_abi`, which pins the header byte layout),
 a check of the cross-build option defaults (`efw_cross_build_defaults`, not
 registered under Visual Studio or Xcode), two host builds of the board
-examples, and twelve `efwtool` command-line checks.
+examples, and thirteen `efwtool` command-line checks. The check that `pack`
+reports a failed write needs a POSIX shell for `ulimit -f`, so it is not
+registered on Windows.
 
 Tests are **on by default** for host builds and switch off only when
 cross-compiling, where there is no machine to run them on. `efwtool` is a host
