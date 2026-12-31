@@ -19,7 +19,8 @@ payload="$1"; output="$2"; shift 2
 
 # STM32F4 application slot: first 64 KiB of flash (0x08000000-0x0800FFFF)
 # is reserved for eBoot; the app image loads at 0x08010000.
-load="0x08010000"; entry="0x08010100"; version="0.0.0"
+load="0x08010000"; version="0.0.0"
+unset entry
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -29,6 +30,16 @@ while [ "$#" -gt 0 ]; do
     *) echo "unknown option: $1" >&2; exit 1 ;;
   esac
 done
+
+# Without --entry, the entry point is 0x100 past the load address. A load
+# address that is not a number is left for efwtool to refuse.
+if [ -z "${entry+given}" ]; then
+  entry="$load"
+  case "$load" in
+    [!0-9]*|*[!0-9a-fA-FxX]*) ;;
+    *) entry="$( (echo "$((load + 0x100))") 2>/dev/null)" || entry="$load" ;;
+  esac
+fi
 
 exec "$EFWTOOL" pack "$payload" "$output" \
   --load "$load" --entry "$entry" --version "$version"

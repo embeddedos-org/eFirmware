@@ -34,8 +34,12 @@ Defaults used by the script (override with `--load` / `--entry`):
 - `--load 0x08010000` — application slot in STM32F4 flash, leaving the
   first 64 KiB (0x08000000–0x0800FFFF) for eBoot. Matches the load address
   eFirmware's own CI round-trip exercises.
-- `--entry 0x08010100` — entry point just past the 156-byte eFirmware
-  header plus alignment, so a raw payload executes in place.
+- `--entry 0x08010100` — `0x100` past the load address, just after the
+  156-byte eFirmware header plus alignment. With `--load` alone, the entry
+  point is `0x100` past the address you give. eBoot's STM32F4 port reads the
+  vector table at the entry point, so link the table there: with the image
+  flashed at its load address, that is `0x64` bytes into the `.bin`. A `.bin`
+  that begins with its vector table does not start.
 
 ## Flash
 

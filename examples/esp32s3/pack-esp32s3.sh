@@ -18,7 +18,8 @@ fi
 payload="$1"; output="$2"; shift 2
 
 # ESP32-S3 factory app partition offset (default ESP-IDF partition table).
-load="0x10000"; entry="0x10000"; version="0.0.0"
+load="0x10000"; version="0.0.0"
+unset entry
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -28,6 +29,9 @@ while [ "$#" -gt 0 ]; do
     *) echo "unknown option: $1" >&2; exit 1 ;;
   esac
 done
+
+# Without --entry, the entry point is the load address.
+entry="${entry-$load}"
 
 exec "$EFWTOOL" pack "$payload" "$output" \
   --load "$load" --entry "$entry" --version "$version"

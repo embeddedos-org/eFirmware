@@ -70,6 +70,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   example did not compile against ESP-IDF's prototypes. A new
   `efw_example_esp32s3` test builds the example on the host against
   stand-ins for those calls.
+- `pack-stm32f4.sh` and `pack-esp32s3.sh` now move the entry point with the
+  load address when `--load` is given without `--entry`. They kept the entry
+  point of the default slot, so `pack-stm32f4.sh ... --load 0x08020000` wrote
+  an image with entry `0x08010100`, which `efwtool verify` accepts and eBoot's
+  `eos_image_parse_header()` refuses.
 - `efw_types.h` now defines `EFW_ERR_WRITE_PROTECTED` (-19), and
   `efw_status_str()` names it. eBoot added `EOS_ERR_WRITE_PROTECTED` (-19) for
   writes its bootloader-region allow-list refuses; eFirmware stopped at -18,

@@ -32,6 +32,8 @@ Defaults used by the script (override with `--load` / `--entry`):
   the default ESP-IDF partition table (the ROM bootloader + second-stage
   bootloader occupy the first 64 KiB of flash).
 - `--entry 0x10000` — raw payloads execute in place from their load address.
+  With `--load` alone, the entry point is the address you give. Both are
+  flash offsets, not CPU addresses.
 
 ## Flash
 

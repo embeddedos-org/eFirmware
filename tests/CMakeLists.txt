@@ -44,6 +44,21 @@ target_include_directories(efw_test_example_stm32f4 PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR})
 add_test(NAME efw_example_stm32f4 COMMAND efw_test_example_stm32f4)
 
+# The board pack scripts, which are POSIX sh, run with the efwtool just built.
+find_program(EFW_SH sh)
+if(TARGET efwtool AND EFW_SH AND NOT WIN32)
+    foreach(_board stm32f4 esp32s3)
+        add_test(NAME efw_pack_script_${_board}
+                 COMMAND ${CMAKE_COMMAND}
+                         -DSH=${EFW_SH} -DBOARD=${_board}
+                         -DSCRIPT=${PROJECT_SOURCE_DIR}/examples/${_board}/pack-${_board}.sh
+                         -DEFWTOOL=$<TARGET_FILE:efwtool>
+                         -DPAYLOAD=${CMAKE_CURRENT_SOURCE_DIR}/efw_test.h
+                         -DOUT=${CMAKE_CURRENT_BINARY_DIR}/pack_${_board}.img
+                         -P ${CMAKE_CURRENT_SOURCE_DIR}/pack_script.cmake)
+    endforeach()
+endif()
+
 # efwtool command-line checks. A malformed --load/--entry/--flags/--version
 # must be refused with exit code 2 and no image written, not truncated or
 # partly parsed into a wrong header field. efwtool_cli.cmake checks the exit
