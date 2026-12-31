@@ -5,6 +5,8 @@
 #include "efw/efw_image.h"
 #include "efw_test.h"
 
+#include <stdint.h>
+
 static const uint8_t PAYLOAD[] = {
     0xDE, 0xAD, 0xBE, 0xEF, 0x00, 0x11, 0x22, 0x33,
     0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0xAA, 0xBB
@@ -53,6 +55,12 @@ int main(void)
     EFW_CHECK_EQ_INT(efw_image_build(&p, PAYLOAD, sizeof(PAYLOAD), NULL),
                      EFW_ERR_INVALID);
     EFW_CHECK_EQ_INT(efw_image_build(&p, NULL, 8, &h), EFW_ERR_INVALID);
+#if SIZE_MAX > 0xFFFFFFFFu
+    /* image_size is 32 bits: a longer payload must be refused before it is
+     * read (only PAYLOAD's 16 bytes exist here), not hashed and truncated. */
+    EFW_CHECK_EQ_INT(efw_image_build(&p, PAYLOAD, (size_t)0x100000000ull, &h),
+                     EFW_ERR_INVALID);
+#endif
 
     /* a zero-length payload is legal and hashes the empty string */
     {
@@ -66,6 +74,8 @@ int main(void)
 
     /* ---- serialise / parse round-trip ----------------------------------- */
     EFW_CHECK_EQ_INT(efw_image_build(&p, PAYLOAD, sizeof(PAYLOAD), &h), EFW_OK);
+    EFW_CHECK_EQ_INT(efw_image_serialize(NULL, wire), EFW_ERR_INVALID);
+    EFW_CHECK_EQ_INT(efw_image_serialize(&h, NULL), EFW_ERR_INVALID);
     EFW_CHECK_EQ_INT(efw_image_serialize(&h, wire), EFW_OK);
     EFW_CHECK_EQ_INT(efw_image_parse(wire, sizeof(wire), &r), EFW_OK);
     EFW_CHECK(r.magic == h.magic);
@@ -98,6 +108,15 @@ int main(void)
     /* a truncated or padded payload is a length mismatch, not a hash failure */
     EFW_CHECK_EQ_INT(efw_image_verify(&h, PAYLOAD, sizeof(PAYLOAD) - 1),
                      EFW_ERR_NO_IMAGE);
+    {
+        /* padded: the payload followed by one extra byte. Hashing only the
+         * first image_size bytes would accept trailing data. */
+        uint8_t padded[sizeof(PAYLOAD) + 1];
+        memcpy(padded, PAYLOAD, sizeof(PAYLOAD));
+        padded[sizeof(PAYLOAD)] = 0x00;
+        EFW_CHECK_EQ_INT(efw_image_verify(&h, padded, sizeof(padded)),
+                         EFW_ERR_NO_IMAGE);
+    }
 
     /* every single-bit flip in the payload must be detected */
     {
@@ -168,9 +187,13 @@ int main(void)
         EFW_CHECK_MEM_EQ(h.signature, sig, sizeof(sig));
 
         /* over-long signature must be refused, leaving the header untouched */
-        EFW_CHECK_EQ_INT(
-            efw_image_attach_signature(&h, EFW_SIG_ED25519, over, sizeof(over)),
-            EFW_ERR_FULL);
+        {
+            efw_image_header_t before = h;
+            EFW_CHECK_EQ_INT(
+                efw_image_attach_signature(&h, EFW_SIG_ECDSA, over, sizeof(over)),
+                EFW_ERR_FULL);
+            EFW_CHECK_MEM_EQ(&h, &before, sizeof(h));
+        }
         EFW_CHECK_EQ_INT(
             efw_image_attach_signature(NULL, EFW_SIG_ED25519, sig, 4),
             EFW_ERR_INVALID);
@@ -204,7 +227,17 @@ int main(void)
     EFW_CHECK(strcmp(efw_status_str(EFW_OK), "OK") == 0);
     EFW_CHECK(strcmp(efw_status_str(EFW_ERR_CRC), "ERR_CRC") == 0);
     EFW_CHECK(strcmp(efw_status_str(EFW_ERR_NO_IMAGE), "ERR_NO_IMAGE") == 0);
+    EFW_CHECK(strcmp(efw_status_str(EFW_ERR_WRITE_PROTECTED),
+                     "ERR_WRITE_PROTECTED") == 0);
     EFW_CHECK(strcmp(efw_status_str(12345), "ERR_UNKNOWN") == 0);
+    /* every defined code, EFW_OK down to the last one, has a name */
+    {
+        int s;
+        for (s = EFW_OK; s >= EFW_ERR_WRITE_PROTECTED; s--)
+            EFW_CHECK(strcmp(efw_status_str(s), "ERR_UNKNOWN") != 0);
+        EFW_CHECK(strcmp(efw_status_str(EFW_ERR_WRITE_PROTECTED - 1),
+                         "ERR_UNKNOWN") == 0);
+    }
 
     EFW_TEST_REPORT("image");
 }

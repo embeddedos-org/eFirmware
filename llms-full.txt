@@ -135,8 +135,9 @@ Notes:
 2. eBoot secure stage configures TrustZone SAU/IDAU (see below), parses the
    slot-active flag from update state, then `efw_image_parse()` +
    `efw_image_verify()` the active `efw_image` slot (156-byte header,
-   SHA-256 payload digest; byte-compatible with eBoot's
-   `eos_image_parse_header()` — see `include/efw/efw_image.h`).
+   SHA-256 payload digest; header version 1, which eBoot's
+   `eos_image_parse_header()` accepts — see the README's Image format
+   section for what does and does not work between the two).
 3. Verified slot → jump to non-secure entry. Failed slot → try the other
    slot (rollback). Both fail → drop to a minimal USB/MSD recovery that
    exposes the microSD slot and re-flashes Slot B from an `efw_image` file.
