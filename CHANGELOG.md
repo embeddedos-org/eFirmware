@@ -13,10 +13,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   check, and the 55/56/63/64-byte padding boundaries.
 - `efw_crc32` — CRC-32/ISO-HDLC, table-free. Verified against published check
   values and for chunk-boundary independence.
-- `efw_image` — 156-byte firmware container, byte-compatible with eBoot's
-  `eos_image_header_t`. Build, serialise, parse and verify, with rejection of
-  malformed headers (bad magic, unknown header version, wrong header size,
-  oversized `sig_len`) and per-bit payload tamper detection.
+- `efw_image` — 156-byte firmware container (header version 1) with the same
+  field offsets and widths as eBoot's `eos_image_header_t`. Build, serialise,
+  parse and verify, with rejection of malformed headers (bad magic, unknown
+  header version, wrong header size, oversized `sig_len`) and per-bit payload
+  tamper detection.
 - `efwtool` — host utility with `pack`, `inspect` and `verify` subcommands.
 - CI across Linux, macOS and Windows in Debug and Release, an ASan/UBSan job,
   and an end-to-end round trip that cross-checks the recorded digest against
@@ -24,6 +25,20 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `efwtool pack` now exits 1 with `cannot write <output>` when the image
+  cannot be written to disk. It did not check `fclose()`, and an image smaller
+  than stdio's buffer is only written to the file there, so a full disk or a
+  file-size limit left an empty or truncated image while `pack` printed
+  `packed` and exited 0 — a release step gating on the exit code would ship
+  it. The `efwtool_pack_reports_write_failure` test reproduces both the
+  buffered and the unbuffered case with `ulimit -f 0`.
+- A cross build with default options (for example `arm-none-eabi-gcc`,
+  `CMAKE_SYSTEM_NAME=Generic`) now builds. `EFW_BUILD_TOOLS` defaulted to ON
+  even when cross-compiling, so the host utility `efwtool` was built with the
+  target toolchain: with GCC 14 for Cortex-M4 it failed `-Werror=format` and,
+  without `-Werror`, failed to link for want of `_exit`, `_close`, `_lseek`
+  and other syscalls. It now defaults to OFF when cross-compiling, like
+  `EFW_BUILD_TESTS`; `-DEFW_BUILD_TOOLS=ON` still builds it.
 - Both `ctest` invocations in CI now pass `--no-tests=error`. `ctest` exits 0
   when it finds no tests at all, so the six `build-and-test` matrix legs and
   the ASan/UBSan job reported the same green for "the suite passed" and for
@@ -51,6 +66,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   more than 32 bits, a sign (`-1`, `+5`), spaces before or after the number,
   a bare `0x` (was 0) and `08`/`09` (were 0). `--version` must be exactly
   `M.m.p` (`1.2.3x` and `1.2.3.4` were read as 1.2.3).
+- `efwtool pack` now reports `missing value for --load` (and likewise for
+  `--entry`, `--flags` and `--version`) when one of those options is the last
+  argument. It reported `unknown option --load`, which named a real option as
+  unknown. The exit code (2) and the outcome (no image written) are unchanged.
 - `efwtool inspect` and `efwtool verify` now open an image made from the
   largest payload `efwtool pack` accepts (64 MiB). They applied the 64 MiB
   limit to the whole file, header included, so an image whose payload was
@@ -62,6 +81,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   example did not compile against ESP-IDF's prototypes. A new
   `efw_example_esp32s3` test builds the example on the host against
   stand-ins for those calls.
+- `efw_types.h` now defines `EFW_ERR_WRITE_PROTECTED` (-19), and
+  `efw_status_str()` names it. eBoot added `EOS_ERR_WRITE_PROTECTED` (-19) for
+  writes its bootloader-region allow-list refuses; eFirmware stopped at -18,
+  so that status crossed the boundary as `ERR_UNKNOWN` although `efw_types.h`
+  promises the same numbering as eBoot's `eos_types.h`. `efw_abi` now pins
+  every status value, and `efw_image` checks that each one has a name.
 
 ### Not yet implemented
 

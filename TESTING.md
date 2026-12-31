@@ -22,11 +22,13 @@ cross-compiling, where there is no machine to run them on.
 | `efw_crc32` | `tests/test_crc32.c` | Published check values; chunk-boundary independence at all 10 split points; NULL/zero handling; single-bit sensitivity |
 | `efw_image` | `tests/test_image.c` | Build; serialise/parse round trip; documented byte offsets; every single-bit payload flip (128 cases); length mismatch; bad magic; unknown header version; wrong header size; oversized and boundary `sig_len`; signature attach, padding and round trip; status strings |
 | `efw_abi` | `tests/test_abi.c` | The wire format: `offsetof` of every header field, total size, field widths, the shared magic, header version and `efw_sig_type_t` values, and the serialised bytes (little-endian magic, zero `reserved`) |
+| `efw_cross_build_defaults` | `tests/cross_defaults.cmake` | A nested cross configure (`CMAKE_SYSTEM_NAME=Generic`) with default options leaves `EFW_BUILD_TOOLS` and `EFW_BUILD_TESTS` off. Not registered under Visual Studio or Xcode |
 | `efw_example_esp32s3` | `tests/test_example_esp32s3.c` | `examples/esp32s3/verify_esp32s3.c` built on the host against ESP-IDF stand-ins (`tests/esp_idf_stub/`): an intact image verifies; a tampered payload, erased flash and an `image_size` of `0xFFFFFFFF` are refused; the flash mapping is released with the handle `spi_flash_mmap()` returned on every path |
 | `efw_example_stm32f4` | `tests/test_example_stm32f4.c` | `examples/stm32f4/verify_stm32f4.c` with its flash pointed at a test-owned buffer: an intact image verifies; a tampered payload, erased flash, an `image_size` of `0xFFFFFFFF` and one byte past the slot are refused; the 32-bit wrap of the old bounds check is reproduced in `uint32_t` |
 | `efwtool_pack_accepts_valid_args` | `tests/efwtool_cli.cmake` | `pack` with valid `--load`/`--entry`/`--flags`/`--version` exits 0, prints `packed` and writes the image |
-| `efwtool_pack_rejects_*` | `tests/efwtool_cli.cmake` | Each bad option argument listed in `tests/CMakeLists.txt` exits 2, names the option on stderr and writes no image |
+| `efwtool_pack_rejects_*` | `tests/efwtool_cli.cmake` | Each bad option argument listed in `tests/CMakeLists.txt` exits 2, names the option on stderr and writes no image. The `*_missing_value` cases give an option last, without its value |
 | `efwtool_max_size_payload_round_trip` | `tests/efwtool_max_size.cmake` | A 64 MiB payload, the largest `pack` accepts, packs, and the image passes `inspect` and `verify` |
+| `efwtool_pack_reports_write_failure` | `tests/efwtool_write_failure.cmake` | With `ulimit -f 0`, `pack` exits 1 with `cannot write <output>`, for an image that fails on the first write and for one that only fails on `fclose()`. Not registered on Windows, which has no `ulimit` |
 
 ## The rule that matters
 
@@ -35,20 +37,21 @@ implementation on purpose and confirm a test catches it.
 
 This suite has been checked that way. Corrupting one SHA-256 round constant
 (`0x428a2f98` → `0x428a2f99`) and short-circuiting the digest comparison in
-`efw_image_verify()`, re-run against the 18-test suite at commit 61e8827,
+`efw_image_verify()`, re-run on 2026-12-31 against the 24-test suite,
 produced:
 
 ```
-78% tests passed, 4 tests failed out of 18
+83% tests passed, 4 tests failed out of 24
 
 The following tests FAILED:
 	  1 - efw_sha256 (Failed)
 	  3 - efw_image (Failed)
-	  5 - efw_example_esp32s3 (Failed)
-	  6 - efw_example_stm32f4 (Failed)
+	  6 - efw_example_esp32s3 (Failed)
+	  7 - efw_example_stm32f4 (Failed)
 ```
 
-The `efwtool` checks pass against that sabotage, as expected: `pack` and
+The `efwtool` checks and `efw_cross_build_defaults` pass against that sabotage,
+as expected: the latter only configures a build, and `pack` and
 `verify` agree with each other however SHA-256 is computed. The CI round trip
 is what compares `efwtool`'s digest with an independent `sha256sum`.
 

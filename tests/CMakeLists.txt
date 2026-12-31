@@ -9,6 +9,23 @@ foreach(_t sha256 crc32 image abi)
     add_test(NAME efw_${_t} COMMAND efw_test_${_t})
 endforeach()
 
+# A default cross build must leave out host-only programs. Configures a nested
+# copy of the project; needs a single-config generator, so it is skipped
+# under Visual Studio and Xcode, whose generators do not take a Generic target.
+if(NOT CMAKE_GENERATOR MATCHES "Visual Studio|Xcode")
+    add_test(NAME efw_cross_build_defaults
+             COMMAND ${CMAKE_COMMAND}
+                     -DSRC=${PROJECT_SOURCE_DIR}
+                     -DWORKDIR=${CMAKE_CURRENT_BINARY_DIR}
+                     "-DGEN=${CMAKE_GENERATOR}"
+                     "-DCC=${CMAKE_C_COMPILER}"
+                     "-DCC_ARG1=${CMAKE_C_COMPILER_ARG1}"
+                     "-DMAKE=${CMAKE_MAKE_PROGRAM}"
+                     "-DAR=${CMAKE_AR}"
+                     "-DRANLIB=${CMAKE_RANLIB}"
+                     -P ${CMAKE_CURRENT_SOURCE_DIR}/cross_defaults.cmake)
+endif()
+
 # examples/esp32s3/verify_esp32s3.c built on the host against stand-ins for
 # the ESP-IDF calls it makes, so the example keeps compiling against the real
 # prototypes and keeps releasing its flash mapping with the right handle.
@@ -63,6 +80,16 @@ if(TARGET efwtool)
                          -DEXPECT=reject -DOPT=${_opt} "-DVAL=${_val}" -P ${_efw_cli})
     endforeach()
 
+    # An option given last, with no value, must be named as missing rather
+    # than reported as unknown.
+    foreach(_opt load entry flags version)
+        add_test(NAME efwtool_pack_rejects_${_opt}_missing_value
+                 COMMAND ${CMAKE_COMMAND}
+                         -DEFWTOOL=$<TARGET_FILE:efwtool> -DPAYLOAD=${_efw_payload}
+                         -DOUT=${CMAKE_CURRENT_BINARY_DIR}/efwtool_rejects_${_opt}_missing_value.img
+                         -DEXPECT=missing -DOPT=--${_opt} -P ${_efw_cli})
+    endforeach()
+
     # An image built from the largest payload pack accepts must also be
     # accepted by inspect and verify.
     add_test(NAME efwtool_max_size_payload_round_trip
@@ -70,4 +97,19 @@ if(TARGET efwtool)
                      -DEFWTOOL=$<TARGET_FILE:efwtool>
                      -DWORKDIR=${CMAKE_CURRENT_BINARY_DIR}
                      -P ${CMAKE_CURRENT_SOURCE_DIR}/efwtool_max_size.cmake)
+
+    # A write failure must fail `pack`, including one that only surfaces when
+    # fclose() flushes the buffered image. Needs a POSIX shell for
+    # `ulimit -f`, so it is not registered on Windows.
+    if(NOT WIN32)
+        find_program(EFW_POSIX_SH sh)
+        if(EFW_POSIX_SH)
+            add_test(NAME efwtool_pack_reports_write_failure
+                     COMMAND ${CMAKE_COMMAND}
+                             -DEFWTOOL=$<TARGET_FILE:efwtool>
+                             -DSH=${EFW_POSIX_SH}
+                             -DWORKDIR=${CMAKE_CURRENT_BINARY_DIR}
+                             -P ${CMAKE_CURRENT_SOURCE_DIR}/efwtool_write_failure.cmake)
+        endif()
+    endif()
 endif()

@@ -93,6 +93,33 @@ static void test_shared_constants(void)
     EFW_CHECK_EQ_INT(EFW_SIG_ECDSA,   4);
 }
 
+static void test_status_codes(void)
+{
+    /* efw_types.h promises the same numbering as eBoot's eos_types.h, so a
+     * status can cross the boundary unchanged. These are eBoot's values as of
+     * EOS_ERR_WRITE_PROTECTED; a code eBoot adds must be added here too. */
+    EFW_CHECK_EQ_INT(EFW_OK,                    0);
+    EFW_CHECK_EQ_INT(EFW_ERR_GENERIC,          -1);
+    EFW_CHECK_EQ_INT(EFW_ERR_INVALID,          -2);
+    EFW_CHECK_EQ_INT(EFW_ERR_CRC,              -3);
+    EFW_CHECK_EQ_INT(EFW_ERR_SIGNATURE,        -4);
+    EFW_CHECK_EQ_INT(EFW_ERR_NO_IMAGE,         -5);
+    EFW_CHECK_EQ_INT(EFW_ERR_FLASH,            -6);
+    EFW_CHECK_EQ_INT(EFW_ERR_TIMEOUT,          -7);
+    EFW_CHECK_EQ_INT(EFW_ERR_BUSY,             -8);
+    EFW_CHECK_EQ_INT(EFW_ERR_AUTH,             -9);
+    EFW_CHECK_EQ_INT(EFW_ERR_VERSION,         -10);
+    EFW_CHECK_EQ_INT(EFW_ERR_FULL,            -11);
+    EFW_CHECK_EQ_INT(EFW_ERR_NOT_FOUND,       -12);
+    EFW_CHECK_EQ_INT(EFW_ERR_NOT_SUPPORTED,   -13);
+    EFW_CHECK_EQ_INT(EFW_ERR_ANTI_ROLLBACK,   -14);
+    EFW_CHECK_EQ_INT(EFW_ERR_REPLAY,          -15);
+    EFW_CHECK_EQ_INT(EFW_ERR_DECRYPT,         -16);
+    EFW_CHECK_EQ_INT(EFW_ERR_KEY,             -17);
+    EFW_CHECK_EQ_INT(EFW_ERR_DEBUG_LOCKED,    -18);
+    EFW_CHECK_EQ_INT(EFW_ERR_WRITE_PROTECTED, -19);
+}
+
 static void test_serialized_bytes_match_the_struct(void)
 {
     /* offsetof describes the struct. This describes what reaches the disk,
@@ -127,12 +154,78 @@ static void test_serialized_bytes_match_the_struct(void)
     }
 }
 
+/* Every field, at its documented offset, in its documented byte order.
+ *
+ * The checks above cover magic, the low bytes of hdr_size and image_size,
+ * sig_type, sig_len and reserved. Swapping where load_addr and entry_addr (or
+ * image_version and flags) are written, in serialise and parse alike,
+ * round-trips cleanly and passed every test, yet eBoot reads the documented
+ * offsets and would take each field for the other. So each field gets a value
+ * whose bytes are all distinct, and the expected bytes are spelled out here
+ * rather than computed by the code under test. */
+static void test_every_field_at_its_offset(void)
+{
+    static const uint8_t payload[4] = { 1, 2, 3, 4 };
+    static const uint8_t sig[8] = { 0xA1, 0xA2, 0xA3, 0xA4,
+                                    0xA5, 0xA6, 0xA7, 0xA8 };
+    static const uint8_t want[92] = {
+        0x49, 0x53, 0x4F, 0x45,             /*  0 magic          0x454F5349 */
+        0x01, 0x00,                         /*  4 hdr_version    1          */
+        0x9C, 0x00,                         /*  6 hdr_size       156        */
+        0x04, 0x00, 0x00, 0x00,             /*  8 image_size     4          */
+        0x44, 0x33, 0x22, 0x11,             /* 12 load_addr      0x11223344 */
+        0x88, 0x77, 0x66, 0x55,             /* 16 entry_addr     0x55667788 */
+        0xF0, 0xDE, 0xBC, 0x9A,             /* 20 image_version  9A.BC.DEF0 */
+        0x6C, 0x00, 0x00, 0x00,             /* 24 flags          0x6C       */
+        /* 28..59 hash: compared against an independent digest below */
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0x04,                               /* 60 sig_type       ECDSA      */
+        0x08,                               /* 61 sig_len        8          */
+        /* 62..91 reserved: zero */
+    };
+    efw_image_params_t p;
+    efw_image_header_t h;
+    uint8_t digest[EFW_SHA256_DIGEST_LEN];
+    uint8_t buf[EFW_IMAGE_HDR_SIZE];
+    size_t i;
+
+    memset(&p, 0, sizeof(p));
+    p.load_addr     = 0x11223344u;
+    p.entry_addr    = 0x55667788u;
+    p.image_version = EFW_VERSION_MAKE(0x9A, 0xBC, 0xDEF0);
+    /* RTOS | DEBUG here; build() adds HASH_SHA256 and attach adds SIGNED:
+     * 0x08 | 0x04 | 0x40 | 0x20 = 0x6C. */
+    p.flags         = EFW_IMG_FLAG_RTOS | EFW_IMG_FLAG_DEBUG;
+    EFW_CHECK_EQ_INT(efw_image_build(&p, payload, sizeof(payload), &h), EFW_OK);
+    EFW_CHECK_EQ_INT(
+        efw_image_attach_signature(&h, EFW_SIG_ECDSA, sig, sizeof(sig)), EFW_OK);
+    EFW_CHECK_EQ_INT(efw_image_serialize(&h, buf), EFW_OK);
+
+    for (i = 0; i < 28; i++) {
+        EFW_CHECK_EQ_INT(buf[i], want[i]);
+    }
+
+    efw_sha256(payload, sizeof(payload), digest);
+    EFW_CHECK_MEM_EQ(buf + 28, digest, EFW_SHA256_DIGEST_LEN);
+
+    for (i = 60; i < 92; i++) {
+        EFW_CHECK_EQ_INT(buf[i], want[i]);
+    }
+    EFW_CHECK_MEM_EQ(buf + 92, sig, sizeof(sig));
+    for (i = 92 + sizeof(sig); i < EFW_IMAGE_HDR_SIZE; i++) {
+        EFW_CHECK_EQ_INT(buf[i], 0);
+    }
+}
+
 int main(void)
 {
     test_field_offsets();
     test_total_size();
     test_field_widths();
     test_shared_constants();
+    test_status_codes();
     test_serialized_bytes_match_the_struct();
+    test_every_field_at_its_offset();
     EFW_TEST_REPORT("abi");
 }
